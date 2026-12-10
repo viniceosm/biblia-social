@@ -4,7 +4,7 @@
  const oldKey='scriptura.biblia3d.position.v1', prefix='scriptura.biblia3d.impressa.v1.';
  const rows=31, linesPerPage=rows*2, bookWidth=900, bookHeight=688;
  const $=id=>document.getElementById(id);
- const book=$('book'), spread=$('spread'), well=$('bookWindow'), frame=document.querySelector('.frame');
+ const book=$('book'), spread=$('spread'), well=$('bookWindow'), stage=$('readingStage'), frame=document.querySelector('.frame');
  const books=$('books'), chapters=$('chapters'), verses=$('verses');
  const portrait=matchMedia('(orientation:portrait)'), reduced=matchMedia('(prefers-reduced-motion:reduce)');
  const idleHint='Deslize para folhear. No celular, use o modo horizontal ou amplie com dois dedos.';
@@ -175,15 +175,25 @@
   cancelFlip=()=>{clearTimeout(timer);leaf.remove();cancelFlip=null;draw();};
   leaf.addEventListener('animationend',e=>{if(e.target===leaf)cancelFlip?.();});
  }
+ function showFullBook(){
+  if(!forcedWide||stage.hidden)return;
+  resize();
+  if(portrait.matches)frame.scrollTop=stage.offsetTop;
+  else window.scrollTo(0,window.scrollY+stage.getBoundingClientRect().top);
+  $('wideExit').focus({preventScroll:true});
+ }
  function sideMode(on){
   clean();
   if(on)savedScroll=window.scrollY;
   forcedWide=on;document.documentElement.classList.toggle('wide-mode',on);
   $('rotate').setAttribute('aria-pressed',String(on));
   $('rotate').textContent=on?'Sair do horizontal':'Modo horizontal';
-  if(on)frame.scrollTop=0;
-  else window.scrollTo(0,savedScroll);
-  resize();
+  if(on)requestAnimationFrame(showFullBook);
+  else{
+   resize();
+   window.scrollTo(0,savedScroll);
+   $('rotate').focus({preventScroll:true});
+  }
  }
  function toggleHighlight(key){
   const v=byHash.get(key);if(!v)return;
@@ -208,8 +218,9 @@
    books.replaceChildren(...groups);
    ribbon=read(prefix+'fita');
    go(lookup(location.hash.slice(1))||lookup(read(prefix+'pos'))||lookup(read(oldKey))||lookup('pagina-1'));
-   for(const id of ['tools','navigation','bookWindow','readingTools','hint'])$(id).hidden=false;
+   for(const id of ['tools','navigation','readingStage','readingTools','hint'])$(id).hidden=false;
    $('message').hidden=true;resize();
+   if(forcedWide)requestAnimationFrame(showFullBook);
   }catch(error){
    if(activeLoad!==controller)return;
    console.warn('Scriptura: falha ao carregar a edição ARC.',error);
@@ -229,6 +240,7 @@
  $('next').addEventListener('click',()=>flip(1));
  $('retry').addEventListener('click',load);
  $('rotate').addEventListener('click',()=>sideMode(!forcedWide));
+ $('wideExit').addEventListener('click',()=>sideMode(false));
  $('mark').addEventListener('click',()=>{
   clean();ribbon=$('mark').getAttribute('aria-pressed')==='true'?'':anchor;
   save(prefix+'fita',ribbon);draw();syncRibbon();
@@ -246,11 +258,14 @@
  });
  window.addEventListener('hashchange',()=>{if(total){const dest=lookup(location.hash.slice(1));if(dest){clean();go(dest);}}});
  window.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&forcedWide){sideMode(false);$('rotate').focus({preventScroll:true});return;}
+  if(e.key==='Escape'&&forcedWide){sideMode(false);return;}
   if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.target.closest?.('select,input,textarea,[contenteditable]'))return;
   if(total&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();flip(e.key==='ArrowRight'?1:-1);}
  });
- portrait.addEventListener('change',clean);
+ portrait.addEventListener('change',()=>{
+  clean();
+  if(forcedWide)requestAnimationFrame(showFullBook);
+ });
  // Swipes follow the book's reading axis, including when the frame is rotated.
  function delta(t){
   const x=t.clientX-swipe.x,y=t.clientY-swipe.y;

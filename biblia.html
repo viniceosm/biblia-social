@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#171310">
 <meta name="description" content="Leia a Bíblia no Scriptura e vire as folhas como em um livro.">
 <title>Bíblia virtual 3D | Scriptura</title>
-<link rel="stylesheet" href="biblia-assets/leitor.css">
-<script src="biblia-assets/leitor.js" defer></script>
+<link rel="stylesheet" href="biblia-assets/leitor.css?v=2">
+<script src="biblia-assets/leitor.js?v=2" defer></script>
 </head>
 <body>
 <div class="frame">
@@ -35,8 +35,11 @@
   <p class="counter" id="counter" role="status" aria-atomic="true"></p>
   <button class="control" id="next" type="button" aria-label="Próximas páginas">Próxima ›</button>
  </nav>
- <div class="book-window" id="bookWindow" hidden>
-  <div class="book" id="book"><div class="stack left" aria-hidden="true"></div><div class="stack right" aria-hidden="true"></div><div class="spread" id="spread"></div></div>
+ <div class="reading-stage" id="readingStage" hidden>
+  <div class="book-window" id="bookWindow">
+   <div class="book" id="book"><div class="stack left" aria-hidden="true"></div><div class="stack right" aria-hidden="true"></div><div class="spread" id="spread"></div></div>
+  </div>
+  <button class="control wide-exit" id="wideExit" type="button" aria-label="Sair do modo horizontal" title="Sair do modo horizontal">×</button>
  </div>
  <div class="reading-tools" id="readingTools" hidden>
   <button class="control" id="mark" type="button" aria-pressed="false">Marcar página</button>
