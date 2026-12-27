@@ -87,3 +87,26 @@ select,input{font-size:16px}
  .wide-mode .book-window{touch-action:auto;width:min(100%,calc(100vw * 900 / 688));width:min(100%,calc(100dvw * 900 / 688))}
 }
 @media(prefers-reduced-motion:reduce){.leaf,.leaf::after{animation:none}}
+
+/* Portrait reading: the exact same printed lines, one column at a time. */
+.column-mode .book-window{width:min(100%,calc(100vh * 264 / 688));width:min(100%,calc(100dvh * 264 / 688));max-width:390px}
+.column-mode .book{width:264px}
+.column-mode .stack{width:244px;left:10px;right:auto}
+.column-mode .stack.left{display:none}
+.column-mode .spread{display:block;width:244px}
+.column-mode .paper.single{width:244px;border-radius:5px;background-image:linear-gradient(90deg,#b6a16c30,transparent 10%,transparent 90%,#b6a16c30)}
+.column-mode .columns{grid-template-columns:176px;gap:0}
+.column-mode .columns::after{display:none}
+.column-mode .page-head{gap:4px;letter-spacing:.05em}
+.column-mode .page-head>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.column-mode .folio{font-size:12px}
+.column-mode .tab-ribbon{right:12px}
+.column-mode .paper.column-slide.advance{animation:column-advance .24s ease-out both}
+.column-mode .paper.column-slide.retreat{animation:column-retreat .24s ease-out both}
+.column-mode .paper.column-turn.advance{transform-origin:left center;animation:column-turn-forward .35s ease-out both}
+.column-mode .paper.column-turn.retreat{transform-origin:right center;animation:column-turn-back .35s ease-out both}
+@keyframes column-advance{from{transform:translateX(16px);opacity:.65}to{transform:none;opacity:1}}
+@keyframes column-retreat{from{transform:translateX(-16px);opacity:.65}to{transform:none;opacity:1}}
+@keyframes column-turn-forward{from{transform:perspective(1000px) rotateY(-22deg);opacity:.65}to{transform:none;opacity:1}}
+@keyframes column-turn-back{from{transform:perspective(1000px) rotateY(22deg);opacity:.65}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.column-mode .paper.column-slide,.column-mode .paper.column-turn{animation:none}}
