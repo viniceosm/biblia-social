@@ -113,29 +113,35 @@
   }
   return column;
  }
- function makePaper(p,side,part=null){
+ function makePaper(p,side){
   const node=el('section','paper '+side);
   if(p>=total){node.setAttribute('aria-hidden','true');return node;}
   node.dataset.page=String(p+1);
-  const start=p*linesPerPage+(part===null?0:part*rows),stop=Math.min(start+(part===null?linesPerPage:rows),lineMap.length);
-  const [a,b]=part===null?pageRefs(p):[refs[refIndex(lineWords[start])],refs[refIndex(lineWords[stop]-1)]];
+  const [a,b]=pageRefs(p);
   const name=library[a.b].name, endName=library[b.b].name;
   const ref=a.title?'':String(a.c+1)+(a.c!==b.c&&a.b===b.b?'–'+(b.c+1):'');
   node.setAttribute('aria-label','Página '+(p+1)+', '+name+(ref?' '+ref:''));
   const head=el('header','page-head');
   head.append(el('span','',name===endName?name:name+' · '+endName),el('span','ref',ref));
-  const columns=el('div','columns');
-  columns.append(makeColumn(start,Math.min(start+rows,stop)));
-  if(part===null)columns.append(makeColumn(Math.min(start+rows,stop),stop));
-  else node.dataset.column=String(part+1);
-  const count=lastColumn()===p*2?1:2;
-  node.append(head,columns,el('footer','folio',part===null?p+1:`${p+1} · Coluna ${part+1}/${count}`));
+  const columns=el('div','columns'), start=p*linesPerPage, stop=Math.min(start+linesPerPage,lineMap.length);
+  columns.append(makeColumn(start,Math.min(start+rows,stop)),makeColumn(Math.min(start+rows,stop),stop));
+  node.append(head,columns,el('footer','folio',p+1));
   if(lookup(ribbon)?.page===p){const flag=el('span','tab-ribbon');flag.setAttribute('aria-hidden','true');node.append(flag);}
   return node;
  }
  function draw(){
-  if(singleMode())spread.replaceChildren(makePaper(Math.floor(columnIndex/2),'single',columnIndex%2));
-  else spread.replaceChildren(makePaper(page,'left'),makePaper(page+1,'right'));
+  spread.replaceChildren(makePaper(page,'left'),makePaper(page+1,'right'));
+  const slot=columnIndex%4;
+  // Camera offsets are in the original book's coordinates: 196px between columns, 440px between pages.
+  book.style.setProperty('--camera-x',`${-(Math.floor(slot/2)*440+(slot%2)*196)}px`);
+  if(singleMode()){
+   const active=spread.children[Math.floor(slot/2)];
+   active.dataset.focusColumn=String(slot%2+1);
+   for(const paper of spread.children){
+    if(paper!==active)paper.setAttribute('aria-hidden','true');
+    else Array.from(paper.querySelectorAll('.column')).forEach((col,i)=>{if(i!==slot%2)col.setAttribute('aria-hidden','true');});
+   }
+  }
   const progress=total>1?page/(total-1):0;
   book.style.setProperty('--left-stack',String(2+13*progress)+'px');
   book.style.setProperty('--right-stack',String(15-13*progress)+'px');
@@ -166,31 +172,28 @@
   $('recall').textContent=p==null?'Ir à fita':'Ir à fita · '+(p+1);
  }
  function resize(){
-  const s=well.clientWidth/(singleMode()?columnWidth:bookWidth);
-  if(s>0){book.style.setProperty('--scale',s);well.style.height=String(bookHeight*s)+'px';}
+  const width=well.clientWidth,s=width/(singleMode()?columnWidth:bookWidth);
+  if(s>0){
+   book.style.setProperty('--scale',s);
+   well.style.height=String(bookHeight*s)+'px';
+   const overview=width/bookWidth;
+   book.style.setProperty('--overview-scale',overview);
+   book.style.setProperty('--overview-y',String(bookHeight*(s-overview)/2)+'px');
+  }
  }
  new ResizeObserver(resize).observe(well);
- function clean(){cancelFlip?.();swipe=null;}
- function flip(direction){
-  if(singleMode()){
-   const next=columnIndex+direction;
-   if(!total||next<0||next>lastColumn())return;
-   clean();
-   const turnsPage=Math.floor(next/2)!==Math.floor(columnIndex/2);
-   go(lookup(`pagina-${Math.floor(next/2)+1}${next%2?'-coluna-2':''}`));
-   if(!reduced.matches){
-    const paper=spread.firstElementChild;
-    const motion=direction>0?'advance':'retreat';
-    paper.classList.add(turnsPage?'column-turn':'column-slide',motion);
-    const timer=setTimeout(()=>cancelFlip?.(),420);
-    cancelFlip=()=>{clearTimeout(timer);paper.classList.remove('column-turn','column-slide',motion);cancelFlip=null;};
-   }
-   return;
-  }
-  const p=page+direction*2;
-  if(!total||cancelFlip||p<0||p>=total)return;
-  const target=lookup('pagina-'+(p+1));
-  if(reduced.matches){go(target);return;}
+ function clean(){
+  cancelFlip?.(true);swipe=null;
+  book.classList.remove('camera-moving','overview');
+ }
+ function finishCamera(){
+  book.classList.remove('overview');
+  const timer=setTimeout(()=>cancelFlip?.(),300);
+  cancelFlip=()=>{clearTimeout(timer);book.classList.remove('camera-moving');cancelFlip=null;};
+ }
+ function turnSpread(target,direction,onDone){
+  const p=target.page-target.page%2;
+  if(reduced.matches){go(target);onDone?.();return;}
   const forward=direction>0, from=page, leaf=el('div','leaf '+(forward?'forward':'backwards'));
   leaf.setAttribute('aria-hidden','true');
   const front=makePaper(from+(forward?1:0),forward?'right':'left');
@@ -201,8 +204,32 @@
   old.setAttribute('aria-hidden','true');
   spread.children[forward?0:1].replaceWith(old);book.append(leaf);
   const timer=setTimeout(()=>cancelFlip?.(),750);
-  cancelFlip=()=>{clearTimeout(timer);leaf.remove();cancelFlip=null;draw();};
+  cancelFlip=(cancelled=false)=>{clearTimeout(timer);leaf.remove();cancelFlip=null;draw();if(!cancelled)onDone?.();};
   leaf.addEventListener('animationend',e=>{if(e.target===leaf)cancelFlip?.();});
+ }
+ function flip(direction){
+  if(singleMode()){
+   const next=columnIndex+direction;
+   if(!total||next<0||next>lastColumn()||book.classList.contains('overview'))return;
+   clean();
+   const target=lookup(`pagina-${Math.floor(next/2)+1}${next%2?'-coluna-2':''}`);
+   if(reduced.matches){go(target);return;}
+   book.classList.add('camera-moving');
+   if(Math.floor(next/4)===Math.floor(columnIndex/4)){
+    go(target);finishCamera();return;
+   }
+   // Open the camera briefly to show the actual 3D leaf, then focus on the next column.
+   book.classList.add('overview');
+   const timer=setTimeout(()=>{
+    cancelFlip=null;
+    turnSpread(target,direction,finishCamera);
+   },250);
+   cancelFlip=()=>{clearTimeout(timer);book.classList.remove('overview','camera-moving');cancelFlip=null;};
+   return;
+  }
+  const p=page+direction*2;
+  if(!total||cancelFlip||p<0||p>=total)return;
+  turnSpread(lookup('pagina-'+(p+1)),direction);
  }
  function showFullBook(){
   if(!forcedWide||stage.hidden)return;
